@@ -1,16 +1,14 @@
-```javascript
 const express = require("express");
 const crypto = require("crypto");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Webhook settings
+// Magma settings
 const MAGMA_WEBHOOK = process.env.MAGMA_WEBHOOK;
-const MAGMA_TOKEN = process.env.MAGMA_TOKEN;
 const SIGNING_SECRET = process.env.MAGMA_SIGNING_SECRET;
 
-// Del's NEW bot ID
+// Del's new bot ID
 const BOT_ID = "3e724f8683e157b788979da9";
 const BOT_USERNAME = "@del-bot-2";
 
@@ -63,7 +61,6 @@ app.post(
       }
 
       if (typeof message.text !== "string") {
-        console.log("No message text found.");
         return res.sendStatus(200);
       }
 
@@ -86,8 +83,8 @@ app.post(
       if (taggedDel && containsGreeting) {
         console.log("Del was tagged with a greeting!");
 
-        if (!MAGMA_WEBHOOK || !MAGMA_TOKEN) {
-          console.log("Webhook URL or token is missing!");
+        if (!MAGMA_WEBHOOK) {
+          console.log("Magma webhook URL missing!");
           return res.sendStatus(500);
         }
 
@@ -103,10 +100,7 @@ app.post(
         });
 
         if (!response.ok) {
-          console.log(
-            "Magma reply failed:",
-            await response.text()
-          );
+          console.log("Magma reply failed:", await response.text());
         } else {
           console.log("Del replied successfully!");
         }
@@ -125,4 +119,3 @@ app.listen(PORT, () => {
   console.log("Del is online! 💗");
   console.log("Waiting for greetings when tagged...");
 });
-```
