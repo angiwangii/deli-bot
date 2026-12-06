@@ -7,6 +7,8 @@ const PORT = process.env.PORT || 3000;
 const MAGMA_WEBHOOK = process.env.MAGMA_WEBHOOK;
 const SIGNING_SECRET = process.env.MAGMA_SIGNING_SECRET;
 
+const BOT_ID = "5af906daef90a5b039a512b0";
+
 app.get("/", (req, res) => {
   res.send("Del is online! 💗");
 });
@@ -41,7 +43,8 @@ app.post(
 
       if (
         message.kind === "message" &&
-        message.user_id === "6abb51df019f43bf144ad846"
+        typeof message.text === "string" &&
+        message.text.includes(BOT_ID)
       ) {
         const response = await fetch(MAGMA_WEBHOOK, {
           method: "POST",
@@ -50,12 +53,15 @@ app.post(
           },
           body: JSON.stringify({
             channel: message.channel,
-            text: "Hi Apple! 💗"
+            text: "Hi! 💗"
           })
         });
 
         if (!response.ok) {
-          console.error("Magma reply failed:", await response.text());
+          console.error(
+            "Magma reply failed:",
+            await response.text()
+          );
         }
       }
 
@@ -70,4 +76,5 @@ app.post(
 
 app.listen(PORT, () => {
   console.log("Del is online! 💗");
+  console.log("Waiting for its ID to be mentioned...");
 });
