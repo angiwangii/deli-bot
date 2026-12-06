@@ -1,1 +1,14 @@
-
+{
+  "name": "del-bot",
+  "version": "1.0.0",
+  "description": "Del Bot",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "dotenv": "^16.4.5",
+    "axios": "^1.7.9"
+  }
+}
