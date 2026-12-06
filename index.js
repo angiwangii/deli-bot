@@ -22,19 +22,17 @@ app.post(
     try {
       const signature = req.headers["x-webhook-signature"];
 
-      console.log("Signing secret exists:", !!SIGNING_SECRET);
-      console.log("Signature received:", !!signature);
-
       if (!SIGNING_SECRET) {
-        console.log("ERROR: Signing secret is missing!");
+        console.log("Signing secret is missing!");
         return res.sendStatus(500);
       }
 
       if (!signature) {
-        console.log("ERROR: Signature header is missing!");
+        console.log("Signature is missing!");
         return res.sendStatus(401);
       }
 
+      // Verify Magma's signature
       const expected = crypto
         .createHmac("sha256", SIGNING_SECRET)
         .update(req.body)
@@ -47,7 +45,7 @@ app.post(
         received.length !== calculated.length ||
         !crypto.timingSafeEqual(received, calculated)
       ) {
-        console.log("ERROR: Signature does not match!");
+        console.log("Signature does not match!");
         return res.sendStatus(401);
       }
 
@@ -55,22 +53,37 @@ app.post(
 
       const message = JSON.parse(req.body.toString());
 
-      // Accept Magma's test callback.
+      // Handle Magma test callbacks
       if (message.test === true) {
-        console.log("Magma test callback successful!");
+        console.log("Test callback successful!");
         return res.sendStatus(200);
       }
 
-      // Check whether someone mentioned Del's ID.
+      // Ignore messages without text
       if (
-        message.kind === "message" &&
-        typeof message.text === "string" &&
-        message.text.includes(BOT_ID)
+        message.kind !== "message" ||
+        typeof message.text !== "string"
       ) {
-        console.log("Del's ID was mentioned!");
+        return res.sendStatus(200);
+      }
+
+      const text = message.text.toLowerCase();
+
+      // Check if Del was tagged
+      const taggedDel = text.includes(BOT_ID);
+
+      // Check for greetings
+      const greetingPattern =
+        /\b(hi+|hello+|hey+|heya|hiya|greetings|howdy|good morning|good afternoon|good evening)\b/i;
+
+      const containsGreeting = greetingPattern.test(text);
+
+      // Reply only when Del is tagged AND a greeting is used
+      if (taggedDel && containsGreeting) {
+        console.log("Del was tagged with a greeting!");
 
         if (!MAGMA_WEBHOOK) {
-          console.log("ERROR: MAGMA_WEBHOOK is missing!");
+          console.log("Magma webhook is missing!");
           return res.sendStatus(500);
         }
 
@@ -81,7 +94,7 @@ app.post(
           },
           body: JSON.stringify({
             channel: message.channel,
-            text: "Hi!teehee:3"
+            text: "hi teehee :3"
           })
         });
 
@@ -106,5 +119,5 @@ app.post(
 
 app.listen(PORT, () => {
   console.log("Del is online! 💗");
-  console.log("Waiting for its ID to be mentioned...");
+  console.log("Waiting for greetings when tagged...");
 });
