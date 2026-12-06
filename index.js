@@ -81,7 +81,7 @@ app.post(
           },
           body: JSON.stringify({
             channel: message.channel,
-            text: "Hi! 💗"
+            text: "Hi!teehee:3"
           })
         });
 
