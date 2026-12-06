@@ -7,6 +7,11 @@ const PORT = process.env.PORT || 3000;
 const MAGMA_WEBHOOK = process.env.MAGMA_WEBHOOK;
 const SIGNING_SECRET = process.env.MAGMA_SIGNING_SECRET;
 
+const APPLE_ID = "6abb51df019f43bf144ad846";
+const COOLDOWN = 10 * 60 * 1000;
+
+let lastGreeting = 0;
+
 app.get("/", (req, res) => {
   res.send("Del is online! 💗");
 });
@@ -18,7 +23,7 @@ app.post(
     try {
       const signature = req.headers["x-webhook-signature"];
 
-      if (!SIGNING_SECRET || !MAGMA_WEBHOOK || !signature) {
+      if (!SIGNING_SECRET || !signature) {
         return res.sendStatus(401);
       }
 
@@ -27,12 +32,12 @@ app.post(
         .update(req.body)
         .digest("hex");
 
-      const receivedBuffer = Buffer.from(signature, "hex");
-      const expectedBuffer = Buffer.from(expected, "hex");
+      const received = Buffer.from(signature, "hex");
+      const calculated = Buffer.from(expected, "hex");
 
       if (
-        receivedBuffer.length !== expectedBuffer.length ||
-        !crypto.timingSafeEqual(receivedBuffer, expectedBuffer)
+        received.length !== calculated.length ||
+        !crypto.timingSafeEqual(received, calculated)
       ) {
         return res.sendStatus(401);
       }
@@ -43,13 +48,36 @@ app.post(
         return res.sendStatus(200);
       }
 
-      const text = message.text || "";
+      // Find Apple's ID anywhere in the message data
+      function containsAppleId(value) {
+        if (value === APPLE_ID) return true;
 
-      if (!/@del\b/i.test(text) && !/^del\b/i.test(text)) {
+        if (Array.isArray(value)) {
+          return value.some(containsAppleId);
+        }
+
+        if (value && typeof value === "object") {
+          return Object.values(value).some(containsAppleId);
+        }
+
+        return false;
+      }
+
+      if (!containsAppleId(message)) {
         return res.sendStatus(200);
       }
 
-      const reply = "Hey! I'm Del! 💗 Nice to meet you!";
+      // Prevent repeated greetings
+      const now = Date.now();
+
+      if (now - lastGreeting < COOLDOWN) {
+        return res.sendStatus(200);
+      }
+
+      if (!MAGMA_WEBHOOK) {
+        console.error("Missing MAGMA_WEBHOOK");
+        return res.sendStatus(500);
+      }
 
       const response = await fetch(MAGMA_WEBHOOK, {
         method: "POST",
@@ -58,24 +86,32 @@ app.post(
         },
         body: JSON.stringify({
           channel: message.channel,
-          text: reply,
-          reply_to: message.message_id
+          text: "Hi Apple! 💗"
         })
       });
 
       if (!response.ok) {
-        console.error("Magma reply failed:", await response.text());
+        console.error(
+          "Magma reply failed:",
+          await response.text()
+        );
+
+        return res.sendStatus(500);
       }
 
-      res.sendStatus(200);
+      lastGreeting = now;
+
+      console.log("Del greeted Apple!");
+
+      return res.sendStatus(200);
 
     } catch (error) {
       console.error("Webhook error:", error);
-      res.sendStatus(500);
+      return res.sendStatus(500);
     }
   }
 );
 
 app.listen(PORT, () => {
-  console.log("Del is online on port " + PORT);
+  console.log("Del is online! 💗");
 });
