@@ -1,16 +1,17 @@
+```javascript
 const express = require("express");
 const crypto = require("crypto");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Webhook settings
 const MAGMA_WEBHOOK = process.env.MAGMA_WEBHOOK;
+const MAGMA_TOKEN = process.env.MAGMA_TOKEN;
 const SIGNING_SECRET = process.env.MAGMA_SIGNING_SECRET;
 
 // Del's NEW bot ID
 const BOT_ID = "3e724f8683e157b788979da9";
-
-// Del's username
 const BOT_USERNAME = "@del-bot-2";
 
 app.get("/", (req, res) => {
@@ -24,7 +25,6 @@ app.post(
     console.log("Magma callback received!");
 
     try {
-      // Check signature
       const signature = req.headers["x-webhook-signature"];
 
       if (!SIGNING_SECRET) {
@@ -55,10 +55,8 @@ app.post(
 
       console.log("Signature verified!");
 
-      // Read message
       const message = JSON.parse(req.body.toString());
 
-      // Handle Magma test
       if (message.test === true) {
         console.log("Test callback successful!");
         return res.sendStatus(200);
@@ -69,16 +67,14 @@ app.post(
         return res.sendStatus(200);
       }
 
-      const text = message.text.toLowerCase();
-
       console.log("Received message:", message.text);
 
-      // Check whether Del was tagged
+      const text = message.text.toLowerCase();
+
       const taggedDel =
         text.includes(BOT_ID) ||
         text.includes(BOT_USERNAME.toLowerCase());
 
-      // Check for greetings
       const greetingPattern =
         /\b(hi+|hello+|hey+|heya|hiya|greetings|howdy|good\s+morning|good\s+afternoon|good\s+evening)\b/i;
 
@@ -87,12 +83,11 @@ app.post(
       console.log("Del tagged:", taggedDel);
       console.log("Greeting found:", containsGreeting);
 
-      // Reply only when Del is tagged AND greeted
       if (taggedDel && containsGreeting) {
         console.log("Del was tagged with a greeting!");
 
-        if (!MAGMA_WEBHOOK) {
-          console.log("Magma webhook missing!");
+        if (!MAGMA_WEBHOOK || !MAGMA_TOKEN) {
+          console.log("Webhook URL or token is missing!");
           return res.sendStatus(500);
         }
 
@@ -130,3 +125,4 @@ app.listen(PORT, () => {
   console.log("Del is online! 💗");
   console.log("Waiting for greetings when tagged...");
 });
+```
