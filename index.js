@@ -11,6 +11,7 @@ const APPLE_ID = "6abb51df019f43bf144ad846";
 const COOLDOWN = 10 * 60 * 1000;
 
 let lastGreeting = 0;
+let greetingInProgress = false;
 
 app.get("/", (req, res) => {
   res.send("Del is online! 💗");
@@ -44,33 +45,23 @@ app.post(
 
       const message = JSON.parse(req.body.toString());
 
-      if (message.kind !== "message") {
+      // Only respond to actual chat messages
+      if (message.kind !== "message" || message.test) {
         return res.sendStatus(200);
       }
 
-      // Find Apple's ID anywhere in the message data
-      function containsAppleId(value) {
-        if (value === APPLE_ID) return true;
-
-        if (Array.isArray(value)) {
-          return value.some(containsAppleId);
-        }
-
-        if (value && typeof value === "object") {
-          return Object.values(value).some(containsAppleId);
-        }
-
-        return false;
-      }
-
-      if (!containsAppleId(message)) {
+      // Check who sent the message
+      if (message.user_id !== APPLE_ID) {
         return res.sendStatus(200);
       }
 
-      // Prevent repeated greetings
+      // Check the 10-minute cooldown
       const now = Date.now();
 
-      if (now - lastGreeting < COOLDOWN) {
+      if (
+        now - lastGreeting < COOLDOWN ||
+        greetingInProgress
+      ) {
         return res.sendStatus(200);
       }
 
@@ -79,31 +70,40 @@ app.post(
         return res.sendStatus(500);
       }
 
-      const response = await fetch(MAGMA_WEBHOOK, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          channel: message.channel,
-          text: "Hi Apple! 💗"
-        })
-      });
+      greetingInProgress = true;
 
-      if (!response.ok) {
-        console.error(
-          "Magma reply failed:",
-          await response.text()
-        );
+      try {
+        const response = await fetch(MAGMA_WEBHOOK, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            channel: message.channel,
+            text: "Hi Apple! 💗",
+            reply_to: message.message_id
+          })
+        });
 
-        return res.sendStatus(500);
+        if (!response.ok) {
+          console.error(
+            "Magma error:",
+            await response.text()
+          );
+
+          return res.sendStatus(502);
+        }
+
+        // Start cooldown only after successful greeting
+        lastGreeting = Date.now();
+
+        console.log("Del greeted Apple! 💗");
+
+        return res.sendStatus(200);
+
+      } finally {
+        greetingInProgress = false;
       }
-
-      lastGreeting = now;
-
-      console.log("Del greeted Apple!");
-
-      return res.sendStatus(200);
 
     } catch (error) {
       console.error("Webhook error:", error);
@@ -114,4 +114,5 @@ app.post(
 
 app.listen(PORT, () => {
   console.log("Del is online! 💗");
+  console.log("Waiting for Apple to speak...");
 });
